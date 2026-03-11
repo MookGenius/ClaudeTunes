@@ -50,25 +50,107 @@ GT7 UDP (60 Hz) → gt7_1r_phase1.py → 6 Domain JSONs (6 Hz) → claudetunes_c
 
 ## 🚀 Phase 2 Architecture: The Goldmine
 
-### Two-Layer Hybrid System
+### Complete Data Flow
+
+```
+GT7 PlayStation (60 FPS)
+    ↓ UDP packets @ 60 Hz
+═══════════════════════════════════════════════════════════════════
+LAYER 0: Real-Time Processing (gt7_1r_phase1.py)
+───────────────────────────────────────────────────────────────────
+Domain Extractors:
+    ├─ Receive @ 60 Hz ─────────┐
+    ├─ Process @ 60 Hz          │ 60Hz internal processing
+    ├─ Update accumulators      │ (histograms, ZCR, G-G, etc.)
+    └─ Return summaries @ 60 Hz ┘
+    ↓
+BufferedDomainWriter:
+    ├─ Receives summaries @ 60 Hz
+    └─ Writes to disk @ 6 Hz (every 10th)
+    ↓
+6 Domain JSON files (updated @ 6 Hz / 167ms)
+═══════════════════════════════════════════════════════════════════
+    ↓ Files on disk (suspension.json, tires.json, etc.)
+═══════════════════════════════════════════════════════════════════
+LAYER 1: Python Monitoring Agents (separate processes)
+───────────────────────────────────────────────────────────────────
+6 Python Agents:
+    ├─ Read JSON files @ 6 Hz ──┐
+    ├─ Analyze summaries        │ Context preparation
+    ├─ Detect anomalies         │ (2,000 tokens → 50 tokens!)
+    └─ Prepare AI context @ 6Hz ┘
+    ↓ (only when anomalies detected)
+Focused context packages (50 tokens each)
+═══════════════════════════════════════════════════════════════════
+    ↓ Pre-analyzed context
+═══════════════════════════════════════════════════════════════════
+LAYER 2: Haiku AI Agents (Claude subagents)
+───────────────────────────────────────────────────────────────────
+5 Haiku Analyzers:
+    ├─ Receive focused context (50 tokens)
+    ├─ Root cause reasoning
+    └─ Generate recommendations
+    ↓
+Coaching Synthesizer:
+    ├─ Receive all 5 insights
+    ├─ Detect correlations
+    └─ Strategic plan
+═══════════════════════════════════════════════════════════════════
+    ↓
+Terminal Dashboard (Python alerts + AI insights)
+```
+
+### Three-Layer Hybrid System
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│ LAYER 1: Python Agent Network (Local, Real-Time, Zero Cost)    │
+│ LAYER 0: Real-Time Processing (gt7_1r_phase1.py)               │
+│ "The Preprocessor" - 60Hz → 6Hz Compression Layer              │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│ GT7 UDP (60 Hz) → gt7_1r_phase1.py                            │
+│                       ↓                                          │
+│   Domain Extractors (PROCESS @ 60 Hz):                         │
+│   ├─ Receive packets @ 60 Hz                                   │
+│   ├─ Calculate derivatives @ 60 Hz (velocity, accel)           │
+│   ├─ Update histograms @ 60 Hz (damper velocity bins)          │
+│   ├─ Update ZCR tracker @ 60 Hz (180-sample buffer)            │
+│   ├─ Update G-G tracker @ 60 Hz (max envelope)                 │
+│   ├─ Track platform dynamics @ 60 Hz (roll/pitch/heave)        │
+│   └─ Return summaries @ 60 Hz                                  │
+│                       ↓                                          │
+│   BufferedDomainWriter:                                         │
+│   ├─ Receives summaries @ 60 Hz                                │
+│   └─ WRITES to disk @ 6 Hz (every 10th packet)                 │
+│                       ↓                                          │
+│   6 Domain JSON files (updated @ 6 Hz / 167ms):                │
+│   ├─ suspension.json (with 60Hz-derived metrics!)              │
+│   ├─ tires.json (with 60Hz-derived metrics!)                   │
+│   ├─ balance.json (with 60Hz-derived metrics!)                 │
+│   ├─ drivetrain.json                                            │
+│   ├─ aero.json                                                  │
+│   └─ metadata.json                                              │
+│                                                                  │
+│ Cost: $0 (local processing)                                     │
+│ Output: Professional telemetry summaries (MoTeC-level!)         │
+└─────────────────┬───────────────────────────────────────────────┘
+                  ↓ JSON files updated every 167ms
+                  ↓
+┌─────────────────────────────────────────────────────────────────┐
+│ LAYER 1: Python Agent Network (Read JSONs @ 6 Hz)              │
 │ "The Analysts" - Context Preparation Layer                      │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                  │
-│ GT7 UDP (60 Hz) → gt7_1r_phase1.py → 6 Domain JSONs (6 Hz)    │
-│                           ↓                                      │
 │   ┌─────────────────────────────────────────────┐              │
 │   │ 6 Python Monitoring Agents (Parallel)       │              │
 │   │                                              │              │
-│   │ Each agent (6 Hz monitoring):                │              │
-│   │  1. Monitor domain in real-time             │              │
-│   │  2. Detect anomalies (thresholds)           │              │
-│   │  3. Learn baselines (statistical)           │              │
-│   │  4. Track patterns (trends)                 │              │
-│   │  5. Prepare AI context (compression!)       │ ← GOLDMINE!  │
+│   │ Each agent (READ JSONs @ 6 Hz):             │              │
+│   │  1. Load domain JSON (every 167ms)          │              │
+│   │  2. Analyze pre-processed summaries         │              │
+│   │  3. Detect anomalies (thresholds)           │              │
+│   │  4. Learn baselines (statistical)           │              │
+│   │  5. Track patterns (trends)                 │              │
+│   │  6. Prepare AI context (compression!)       │ ← GOLDMINE!  │
 │   │                                              │              │
 │   │ SuspensionAgent → 50-token context pkg      │              │
 │   │ TireAgent → 50-token context pkg            │              │
@@ -135,6 +217,67 @@ GT7 UDP (60 Hz) → gt7_1r_phase1.py → 6 Domain JSONs (6 Hz) → claudetunes_c
     (Python real-time + AI strategic insights)
 ```
 
+### Architecture Summary
+
+**Layer 0 (Inside gt7_1r_phase1.py):**
+- 60 Hz UDP reception
+- 60 Hz internal processing (extractors update histograms, ZCR, G-G, etc.)
+- 6 Hz disk writes (buffered)
+- **Output:** Rich JSON summaries with 60Hz-derived metrics
+
+**Layer 1 (Separate Python processes):**
+- 6 Hz JSON file reading (when files update)
+- Analyze pre-processed summaries
+- Prepare focused AI context packages
+- **Output:** 50-token context packages (not 2,000!)
+
+**Layer 2 (Haiku AI agents):**
+- Receive focused context from Layer 1
+- Strategic reasoning on pre-analyzed data
+- **Output:** Root cause + recommendations
+
+### Timeline Example (First Second of Racing)
+
+```
+Time    | Layer 0 (gt7_1r_phase1.py)           | Layer 1 (Python Agents)
+--------|--------------------------------------|-------------------------
+0.000s  | Receive UDP packet #1 @ 60Hz        |
+0.000s  | Process extractors @ 60Hz           |
+0.000s  | Update histograms @ 60Hz            |
+0.000s  | Return summary #1                   |
+        |                                      |
+0.017s  | Receive UDP packet #2 @ 60Hz        |
+0.017s  | Process extractors @ 60Hz           |
+0.017s  | Update histograms @ 60Hz            |
+0.017s  | Return summary #2                   |
+        |                                      |
+... (packets 3-9 processed @ 60Hz)            |
+        |                                      |
+0.167s  | Receive UDP packet #10 @ 60Hz       |
+0.167s  | Process extractors @ 60Hz           |
+0.167s  | Update histograms @ 60Hz            |
+0.167s  | Return summary #10                  |
+0.167s  | BufferedWriter WRITES to disk       | Read suspension.json
+        |                                      | Read tires.json
+        |                                      | Read balance.json
+        |                                      | Analyze summaries
+        |                                      | Prepare AI context (if anomaly)
+        |                                      |
+0.333s  | [Packets 11-20 processed @ 60Hz]    |
+0.333s  | BufferedWriter WRITES to disk       | Read JSONs again
+        |                                      | Analyze summaries
+        |                                      |
+0.500s  | [Packets 21-30 processed @ 60Hz]    |
+0.500s  | BufferedWriter WRITES to disk       | Read JSONs again
+        |                                      | Analyze summaries
+```
+
+**Key Insight:**
+- Layer 0 processes **60 packets per second** (every 16.7ms)
+- Layer 0 writes **6 JSON updates per second** (every 167ms)
+- Layer 1 reads **6 JSON updates per second** (every 167ms)
+- The 60Hz processing enriches the 6Hz summaries with professional metrics!
+
 ---
 
 ## 💰 Cost Model: The Goldmine Math
@@ -186,6 +329,14 @@ RESULT: 160x cheaper than traditional AI approach!
 ---
 
 ## 🤖 The 6 Python Agents (Context Preparers)
+
+**Important Architectural Note:**
+- Python agents are **separate processes** from gt7_1r_phase1.py
+- They **read JSON files** at 6 Hz (when files update on disk)
+- They **do NOT** receive UDP packets at 60 Hz
+- They **do NOT** run extractors at 60 Hz
+- They analyze **pre-processed summaries** that already contain 60Hz-derived metrics
+- The 60Hz processing happens **inside gt7_1r_phase1.py extractors** (Layer 0)
 
 ### Key Innovation: Context Preparation
 

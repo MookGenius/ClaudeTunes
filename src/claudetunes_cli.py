@@ -29,7 +29,7 @@ class ClaudeTunesCLI:
         'corner_type_differential': '0.2-0.5s track-specific'
     }
 
-    def __init__(self, protocol_path="ClaudeTunes v8.5.3c.yaml", track_type="balanced", conservative_ride_height=False):
+    def __init__(self, protocol_path="config/ClaudeTunes_v8.5.3c.yaml", track_type="balanced", conservative_ride_height=False):
         """Initialize with ClaudeTunes protocol"""
         self.protocol = self._load_protocol(protocol_path)
         self.car_data = {}
@@ -1888,7 +1888,7 @@ For more information, visit: https://github.com/yourrepo/claudetunes
     parser.add_argument('-s', '--session', help='Session folder for organized output (optional)')
     parser.add_argument('--auto-session', action='store_true',
                         help='Automatically create session folder with timestamp')
-    parser.add_argument('-p', '--protocol', default='ClaudeTunes v8.5.3b.yaml',
+    parser.add_argument('-p', '--protocol', default='config/ClaudeTunes_v8.5.3c.yaml',
                         help='Path to ClaudeTunes protocol YAML file')
     parser.add_argument('-t', '--track-type', choices=['high_speed', 'technical', 'balanced'],
                         default='balanced',

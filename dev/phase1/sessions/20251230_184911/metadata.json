@@ -1,0 +1,30 @@
+{
+  "session_id": "20251230_184911",
+  "timestamp": "2025-12-30T18:49:35.909335",
+  "packet_id": 15,
+  "car": {
+    "code": 3462,
+    "name": "GTO 'The Judge' '69",
+    "classification": "unknown"
+  },
+  "track": {
+    "name": "Unknown",
+    "type": "balanced"
+  },
+  "session_summary": {
+    "start_time": "2025-12-30T18:49:11.372066",
+    "current_lap": 3,
+    "total_laps": 5,
+    "best_lap_ms": 90000,
+    "last_lap_ms": 92000,
+    "time_on_track_ms": 300000,
+    "speed_kph": 180.0,
+    "fuel_level": 50.0,
+    "fuel_capacity": 100.0,
+    "is_electric": false
+  },
+  "race_info": {
+    "start_position": 3,
+    "num_cars": 20
+  }
+}

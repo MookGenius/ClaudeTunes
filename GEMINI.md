@@ -1,92 +1,59 @@
 # ClaudeTunes - GT7 Telemetry & Tuning Toolkit
 
-**ClaudeTunes** is a Gran Turismo 7 (GT7) telemetry analysis and physics-based suspension tuning toolkit. It uses a rigorous scientific approach, defined by a "YAML Protocol," to convert real-time racing data into optimized vehicle setups.
+**ClaudeTunes** is a Gran Turismo 7 (GT7) telemetry analysis and physics-based suspension tuning toolkit. It converts real-time racing data into optimized vehicle setups using a rigorous scientific approach defined by a "YAML Protocol."
 
-## Project Overview
+## Project Status: Transition to v2 Architecture
+**Current Date:** 2025-12-30
+**Active Version:** v8.5.3c (Phase 0 & 1 Complete, awaiting deployment)
 
-*   **Core Purpose:** Transform GT7 telemetry into setups that improve lap times by 1.5-4.0 seconds.
-*   **Philosophy:** Physics-based tuning calibrated specifically for GT7's unique engine quirks (e.g., aero is only ~10% effective compared to real life).
-*   **Architecture:**
-    *   **Logger (`gt7_1r.py`):** Captures live UDP telemetry from the console.
-    *   **Analyzer (`gt7_2r.py`):** Post-processing analysis of race sessions.
-    *   **Generator (`claudetunes_cli.py`):** The main engine that calculates setups based on the YAML protocol.
-    *   **Protocol (`ClaudeTunes v8.5.3b.yaml`):** The single source of truth for all physics calculations and constants.
+The project has recently undergone massive architectural refactoring:
+1.  **Phase 0 (Physics):** COMPLETE. All physics constants moved from Python code to `ClaudeTunes_v8.5.3c.yaml`.
+2.  **Phase 1 (Telemetry):** COMPLETE. Replaced CSV->Monolithic JSON pipeline with a real-time Domain JSON architecture. `gt7_2r.py` is now obsolete.
+3.  **Phase 2 (Agents):** NEXT. Building specialized sub-agents to analyze the domain JSONs.
 
-### The 4-Phase Workflow
-The system follows a strict pipeline defined in the YAML protocol:
-1.  **Phase A (Intake):** Parse telemetry, analyze suspension travel and tire temps.
-2.  **Phase B (Physics):** Calculate natural frequencies, apply drivetrain bias (FF/FR/MR/RR/AWD), and compute stability index.
-3.  **Phase C (Constraints):** Evaluate achievability within car limits and apply compensations (ARB, dampers, diff) if needed.
-4.  **Phase D (Output):** Format the final GT7 setup sheet and estimate performance gains.
+## Core Architecture
 
-## Building and Running
+### 1. The Protocol (Source of Truth)
+*   **File:** `config/ClaudeTunes_v8.5.3c.yaml`
+*   **Role:** Defines ALL physics constants, formulas, and tuning logic. The Python code now reads these values at runtime.
+*   **Rule:** Never hardcode physics values in Python. Update the YAML, then restart.
 
-### Prerequisites
-*   Python 3.7+
-*   Dependencies: `pip install pycryptodome numpy pyyaml`
+### 2. The Telemetry Pipeline (Phase 1 Architecture)
+*   **Logger (`gt7_1r.py`):** Captures UDP packets, extracts data into 6 domains, and writes atomic JSON updates (6Hz).
+    *   **Domains:** `metadata`, `suspension`, `tires`, `aero`, `drivetrain`, `balance`.
+    *   **Location:** `sessions/YYYYMMDD_HHMMSS/*.json`
+*   **Analyzer (`gt7_2r.py`):** **OBSOLETE/DEPRECATED.** Removed in favor of direct domain extraction.
+*   **Generator (`claudetunes_cli.py`):** Reads the 6 domain JSONs directly to calculate setups.
 
-### Key Commands
+### 3. The 4-Phase Tuning Workflow
+(Preserved logic, now powered by YAML values)
+1.  **Phase A (Intake):** Parse `suspension.json`, `tires.json`, etc.
+2.  **Phase B (Physics):** Calculate natural frequencies, bias, and stability using YAML constants.
+3.  **Phase C (Constraints):** Apply car limits and compensations.
+4.  **Phase D (Output):** Generate GT7 setup sheet.
 
-**1. Telemetry Capture (Live)**
-Connects to PS5/PS4 on port 33740.
-```bash
-python3 gt7_1r.py
-```
+## Current Directory Structure
 
-**2. Session Analysis (Post-Race)**
-Analyzes a folder of captured telemetry CSVs.
-```bash
-python3 gt7_2r.py /path/to/session/folder
-```
+*   `src/`: Production code (Target for deployment).
+*   `dev/phase0/`: **COMPLETE**. Contains `claudetunes_cli_v8.5.3c.py` (YAML-driven).
+*   `dev/phase1/`: **COMPLETE**. Contains `gt7_1r_phase1.py` and `utils/` (Domain JSONs).
+*   `config/`: Contains the active YAML protocol.
+*   `sessions/`: Stores telemetry sessions (folders with JSONs).
 
-**3. Generate Setup (The Core Tool)**
-Generates a tuning sheet. Requires a car data file (specs) and optional telemetry.
-```bash
-# Standard balanced setup
-python3 claudetunes_cli.py templates/car_data_with_ranges_MASTER.txt templates/sample_telemetry.json
+## Critical Development Context
 
-# Optimize for High Speed tracks (e.g., Monza)
-python3 claudetunes_cli.py car_data.txt telemetry.json -t high_speed
+### Immediate Goal: Deployment
+We need to promote the code from `dev/phase0` and `dev/phase1` into `src/` to finalize the v8.5.3c release.
+1.  `dev/phase1/gt7_1r_phase1.py` -> `src/gt7_1r.py`
+2.  `dev/phase1/utils/` -> `src/utils/`
+3.  `dev/phase0/claudetunes_cli_v8.5.3c.py` -> `src/claudetunes_cli.py` (Must merge Phase 1 CLI changes if any overlap, or ensure Phase 0 CLI supports Phase 1 JSONs). **NOTE:** Check for merge conflicts between Phase 0 (YAML) and Phase 1 (JSON reading) changes in the CLI.
 
-# Optimize for Technical tracks (e.g., Monaco)
-python3 claudetunes_cli.py car_data.txt telemetry.json -t technical
+### Safety & Physics Constraints
+*   **Rake Rule:** Front Ride Height ≤ Rear Ride Height.
+*   **Stability Index:** Target -0.90 to -0.40.
+*   **Drivetrain Bias:** Strictly follow YAML-defined frequency biases.
 
-# Save to file
-python3 claudetunes_cli.py car_data.txt telemetry.json -o setup.txt
-```
-
-**4. Running Tests**
-Validates the CLI against different track types and ensures consistent output.
-```bash
-./test_all_features.sh
-```
-
-## Development Conventions
-
-### The YAML Protocol is Law
-*   **File:** `ClaudeTunes v8.5.3b.yaml`
-*   **Rule:** All physics constants, formulas, and tuning logic **must** originate from this file. Do not hardcode physics values in Python files.
-*   **Modifying:** If you change a physics calculation, update the YAML first, then the Python code to reference it.
-
-### Critical Safety Constraints (NEVER VIOLATE)
-1.  **Rake Rule:** Front ride height must always be ≤ Rear ride height (Positive Rake). Negative rake causes instability in GT7.
-2.  **Stability Index:** Must be between **-0.90** and **-0.40**.
-    *   `> 0.00`: Dangerous Snap Oversteer.
-    *   `< -1.00`: Extreme Understeer.
-3.  **Drivetrain Bias:** strict frequency biases per type (e.g., FF is front-heavy, RR is rear-heavy). Mixing these up results in massive performance penalties.
-
-### GT7 Physics Quirks
-*   **Aero:** Effectiveness is calibrated to ~10% of real-world values. Max frequency adder is restricted to 0.5 Hz.
-*   **Power Platform:** Calculated independently of aero.
-*   **Ride Height:** Geometric benefits (CG reduction) vastly outweigh aerodynamic benefits in this game engine.
-
-### Interaction Modes
-*   **Tool Mode:** Running the scripts to generate output.
-*   **Conversation Mode:** Discussing tuning theory using the YAML protocol as a knowledge base.
-*   **Development Mode:** Modifying the codebase or protocol.
-
-### File Map
-*   `claudetunes_cli.py`: Main logic (edit this for feature changes).
-*   `ClaudeTunes v8.5.3b.yaml`: Physics definition (edit this for tuning methodology changes).
-*   `templates/`: Contains standard input formats for car data.
-*   `docs/`: Extensive documentation on philosophy and specific features.
+## Recent Memories
+- **Phase 0 Success:** All hardcoded values (tire freqs, bias, CG, downforce, diffs, roll center) are successfully refactored to YAML. 94/94 tests passed.
+- **Phase 1 Success:** 983 lines of `gt7_2r.py` eliminated. Telemetry is now real-time (6Hz) and agent-ready.
+- **Integration Risk:** We must ensure the `claudetunes_cli.py` in `dev/phase0` (YAML refactor) and `dev/phase1` (JSON refactor) are correctly merged before deploying to `src/`.

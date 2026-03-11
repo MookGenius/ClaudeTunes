@@ -8,7 +8,7 @@
 Convert GT7 telemetry data → Physics-based analysis → Optimized suspension setups that improve lap times by 1.5-4.0 seconds across multiple tuning sessions.
 
 ### Version
-Current: **v8.5.3b** (complete YAML protocol alignment with all subsystems integrated)
+Current: **v8.5.3c** (Phase 0 YAML-driven refactor with directory restructure; v8.5.4 in development)
 
 ## Modes of Operation
 
@@ -26,7 +26,7 @@ The YAML protocol defines **three operating modes** that determine how ClaudeTun
 
 **Example:**
 ```bash
-python3 claudetunes_cli.py car_data.txt telemetry.json -t high_speed
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json -t high_speed
 ```
 
 ### 💬 Conversation Mode
@@ -66,31 +66,43 @@ python3 claudetunes_cli.py car_data.txt telemetry.json -t high_speed
 
 ```
 ClaudeTunes/
-├── claudetunes_cli.py          # Main setup generator (1,417 lines)
-├── gt7_1r.py                   # Real-time telemetry logger (880 lines)
-├── gt7_2r.py                   # Telemetry analyzer (983 lines)
-├── ClaudeTunes v8.5.3b.yaml    # Physics protocol definition (455 lines)
+├── src/                        # Python source code
+│   ├── claudetunes_cli.py      # Main setup generator
+│   ├── gt7_1r.py               # Real-time telemetry logger
+│   └── gt7_2r.py               # Telemetry analyzer
+├── config/                     # YAML protocol files
+│   ├── ClaudeTunes_v8.5.3c.yaml   # Current protocol (committed)
+│   ├── ClaudeTunes_v8.5.4.yaml    # Next protocol (in development)
+│   ├── protocol.yaml              # Symlink/active protocol
+│   └── archive/                   # Older protocol versions
+├── templates/                  # Input file templates
+│   ├── car_data_with_ranges_MASTER.txt   # Car specification template
+│   ├── car_data_template_v2.txt          # Simplified template
+│   └── sample_telemetry.json             # Example telemetry data
+├── examples/                   # Example data files
+│   ├── F430_Tsukuba_Baseline.json
+│   └── Ferrari F430 Scuderia.txt
 ├── sessions/                   # Generated setup sheets per session
 │   └── session_YYYYMMDD_HHMMSS/
-├── README.md                   # User documentation
-├── ENHANCEMENTS.md             # v8.5.3b changelog
-├── test_all_features.sh        # Feature testing script
-├── car_data_with_ranges_MASTER.txt    # Car specification template
-├── car_data_template_v2.txt           # Simplified template
-├── sample_telemetry.json              # Example telemetry data
-├── Corvette_Nurburgring.json          # Example analysis output
-└── *.txt                       # Various car setup examples
+├── tests/                      # Test scripts
+│   └── test_all_features.sh
+├── docs/                       # Documentation and roadmaps
+├── dev/                        # Development artifacts
+├── legacy/                     # Pre-restructure files
+├── CLAUDE.md                   # AI assistant development guide (this file)
+└── GEMINI.md                   # Gemini assistant guide
 ```
 
 ### File Purposes
 
 | File | Purpose | When to Edit |
 |------|---------|--------------|
-| `claudetunes_cli.py` | Setup generator with 4-phase workflow | Adding features, fixing physics calculations |
-| `gt7_1r.py` | UDP telemetry capture from PS5/GT7 | Network protocol changes, new telemetry fields |
-| `gt7_2r.py` | Post-race telemetry analysis | New analysis algorithms, car classification |
-| `ClaudeTunes v8.5.3b.yaml` | Physics protocol & reference data | Tuning methodology changes, GT7 physics updates |
-| `test_all_features.sh` | Automated testing | Adding new test cases |
+| `src/claudetunes_cli.py` | Setup generator with 4-phase workflow | Adding features, fixing physics calculations |
+| `src/gt7_1r.py` | UDP telemetry capture from PS5/GT7 | Network protocol changes, new telemetry fields |
+| `src/gt7_2r.py` | Post-race telemetry analysis | New analysis algorithms, car classification |
+| `config/ClaudeTunes_v8.5.3c.yaml` | Physics protocol & reference data (current) | Tuning methodology changes, GT7 physics updates |
+| `config/ClaudeTunes_v8.5.4.yaml` | Next protocol version (in development) | New features, phase 2 work |
+| `tests/test_all_features.sh` | Automated testing | Adding new test cases |
 
 ## Core Architecture
 
@@ -133,13 +145,13 @@ Phase D: Setup Sheet Output
 ```
 GT7 (PlayStation)
     ↓ UDP packets (port 33740)
-gt7_1r.py (Logger)
+src/gt7_1r.py (Logger)
     ↓ CSV files (per lap)
-gt7_2r.py (Analyzer)
+src/gt7_2r.py (Analyzer)
     ↓ JSON analysis report
-claudetunes_cli.py + car_data.txt + YAML protocol
+src/claudetunes_cli.py + templates/car_data.txt + config/*.yaml
     ↓ Physics calculations
-Setup Sheet (.txt)
+Setup Sheet (.txt) → sessions/
     ↓ Manual entry
 GT7 Tuning Menu
 ```
@@ -245,7 +257,7 @@ freq_multiplier = math.sqrt(horsepower / 400)  # Units: Hz multiplier
 ## YAML Protocol System
 
 ### Protocol Structure
-The `ClaudeTunes v8.5.3b.yaml` file is the **single source of truth** for all physics calculations.
+The YAML protocol file (currently `config/ClaudeTunes_v8.5.3c.yaml`) is the **single source of truth** for all physics calculations.
 
 #### Key Sections
 ```yaml
@@ -443,9 +455,9 @@ The protocol documents these major changes from earlier versions:
 
 4. **Add Test Case**
    ```bash
-   # In test_all_features.sh
+   # In tests/test_all_features.sh
    echo "TEST N: New Feature"
-   python3 claudetunes_cli.py ... | grep -E "(NewFeature)"
+   python3 src/claudetunes_cli.py ... | grep -E "(NewFeature)"
    ```
 
 ### Modifying Physics Calculations
@@ -491,9 +503,9 @@ stability_index = (freq_rear - freq_front) / freq_front
 3. **Verify Units** - Are all values in correct units (Hz, mm, degrees, %)?
 4. **Test with Sample Data**:
    ```bash
-   python3 claudetunes_cli.py \
-       car_data_with_ranges_MASTER.txt \
-       sample_telemetry.json \
+   python3 src/claudetunes_cli.py \
+       templates/car_data_with_ranges_MASTER.txt \
+       templates/sample_telemetry.json \
        -o test_output.txt
    ```
 
@@ -581,25 +593,25 @@ TRACK_TYPES = {
 ### Manual Testing
 ```bash
 # Basic test
-python3 claudetunes_cli.py \
-    car_data_with_ranges_MASTER.txt \
-    sample_telemetry.json
+python3 src/claudetunes_cli.py \
+    templates/car_data_with_ranges_MASTER.txt \
+    templates/sample_telemetry.json
 
 # Track type test
-python3 claudetunes_cli.py \
-    car_data_with_ranges_MASTER.txt \
-    sample_telemetry.json \
+python3 src/claudetunes_cli.py \
+    templates/car_data_with_ranges_MASTER.txt \
+    templates/sample_telemetry.json \
     -t high_speed -o test.txt
 
 # Session folder test
-python3 claudetunes_cli.py \
-    car_data.txt telemetry.json \
+python3 src/claudetunes_cli.py \
+    templates/car_data.txt templates/telemetry.json \
     -s sessions/my_session --auto-session
 ```
 
 ### Automated Testing
 ```bash
-./test_all_features.sh
+./tests/test_all_features.sh
 ```
 
 This script tests:
@@ -680,10 +692,10 @@ sessions/
 ### Auto-Session Mode
 ```bash
 # Creates timestamped session folder automatically
-python3 claudetunes_cli.py car_data.txt telemetry.json --auto-session
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json --auto-session
 
 # Use existing session folder
-python3 claudetunes_cli.py car_data.txt telemetry.json -s sessions/my_session
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json -s sessions/my_session
 ```
 
 ## Performance Expectations
@@ -724,13 +736,13 @@ Stop when: <0.1s gain OR stability confirmed in safe band
 
 ### "Protocol file not found"
 ```bash
-# Ensure YAML file is in same directory or specify path
-python3 claudetunes_cli.py car_data.txt telemetry.json \
-    --protocol "path/to/ClaudeTunes v8.5.3b.yaml"
+# Ensure YAML file path is correct (protocol files are in config/)
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json \
+    --protocol "config/ClaudeTunes_v8.5.3c.yaml"
 ```
 
 ### "Error parsing car data"
-- Check file format matches `car_data_with_ranges_MASTER.txt`
+- Check file format matches `templates/car_data_with_ranges_MASTER.txt`
 - Verify all required sections present
 - Ensure range formatting: `(range: front: X-Y rear: A-B)`
 
@@ -797,26 +809,28 @@ python3 claudetunes_cli.py car_data.txt telemetry.json \
 ## Quick Reference
 
 ### File Locations
-- Protocol: `ClaudeTunes v8.5.3b.yaml`
-- Main CLI: `claudetunes_cli.py`
-- Logger: `gt7_1r.py`
-- Analyzer: `gt7_2r.py`
-- Templates: `car_data_with_ranges_MASTER.txt`, `car_data_template_v2.txt`
-- Sample Data: `sample_telemetry.json`, `Corvette_Nurburgring.json`
+- Protocol (current): `config/ClaudeTunes_v8.5.3c.yaml`
+- Protocol (dev): `config/ClaudeTunes_v8.5.4.yaml`
+- Main CLI: `src/claudetunes_cli.py`
+- Logger: `src/gt7_1r.py`
+- Analyzer: `src/gt7_2r.py`
+- Templates: `templates/car_data_with_ranges_MASTER.txt`, `templates/car_data_template_v2.txt`
+- Sample Data: `templates/sample_telemetry.json`
+- Examples: `examples/F430_Tsukuba_Baseline.json`
 
 ### Command Examples
 ```bash
 # Basic setup
-python3 claudetunes_cli.py car_data.txt telemetry.json
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json
 
 # Track-optimized
-python3 claudetunes_cli.py car_data.txt telemetry.json -t high_speed -o setup.txt
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json -t high_speed -o setup.txt
 
 # Session management
-python3 claudetunes_cli.py car_data.txt telemetry.json --auto-session
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json --auto-session
 
 # Custom protocol
-python3 claudetunes_cli.py car_data.txt telemetry.json -p custom.yaml
+python3 src/claudetunes_cli.py templates/car_data.txt templates/telemetry.json -p config/custom.yaml
 ```
 
 ### Key Formulas
@@ -845,23 +859,24 @@ Max: +3 levels, Recovery: 0.15 Hz per level
 
 ---
 
-**Version**: v8.5.3b
-**Last Updated**: 2025-11-13
+**Version**: v8.5.3c (v8.5.4 in development)
+**Last Updated**: 2026-03-11
 **Protocol Coverage**: 100% (All phases A/B/C/D implemented)
 **YAML Alignment**: Complete (modes, quality_gates, version_context documented)
+**Directory Restructure**: Complete (src/, config/, templates/, tests/, examples/)
 
 ## Related Documentation
 
-- **User Guide**: [README.md](README.md) - End-user documentation
-- **Changelog**: [ENHANCEMENTS.md](ENHANCEMENTS.md) - v8.5.3b feature additions
-- **Physics Protocol**: [ClaudeTunes v8.5.3b.yaml](ClaudeTunes%20v8.5.3b.yaml) - Complete methodology reference
+- **Physics Protocol (current)**: [config/ClaudeTunes_v8.5.3c.yaml](config/ClaudeTunes_v8.5.3c.yaml) - Complete methodology reference
+- **Physics Protocol (dev)**: [config/ClaudeTunes_v8.5.4.yaml](config/ClaudeTunes_v8.5.4.yaml) - Next version in development
+- **Phase 2 Roadmap**: [docs/ClaudeTunes_Phase2_Roadmap.md](docs/ClaudeTunes_Phase2_Roadmap.md) - Upcoming development plans
 - **This Guide**: CLAUDE.md - AI assistant development guide
 
 ## Documentation Hierarchy
 
 ```
-README.md           → User-facing: How to use ClaudeTunes
-ENHANCEMENTS.md     → User-facing: What's new in v8.5.3b
 CLAUDE.md (this)    → Developer-facing: How to develop ClaudeTunes
+GEMINI.md           → Gemini assistant guide
+docs/               → Roadmaps, strategies, and technical documentation
 YAML Protocol       → Reference: Single source of truth for all calculations
 ```

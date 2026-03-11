@@ -1,0 +1,72 @@
+{
+  "power_delivery": {
+    "rpm": 6000.0,
+    "avg_rpm": 6000.0,
+    "max_rpm": 7500,
+    "throttle_pct": 80.0,
+    "avg_throttle_pct": 80.0,
+    "samples_rpm": [
+      6000.0,
+      6000.0,
+      6000.0,
+      6000.0,
+      6000.0,
+      6000.0,
+      6000.0,
+      6000.0,
+      6000.0,
+      6000.0
+    ],
+    "samples_throttle": [
+      80.0,
+      80.0,
+      80.0,
+      80.0,
+      80.0,
+      80.0,
+      80.0,
+      80.0,
+      80.0,
+      80.0
+    ]
+  },
+  "wheel_spin_events": {
+    "total_count": 0,
+    "FL_count": 0,
+    "FR_count": 0,
+    "RL_count": 0,
+    "RR_count": 0,
+    "severity_avg": 0.0
+  },
+  "gear_usage": {
+    "0": 0.0,
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.0,
+    "4": 100.0,
+    "5": 0.0,
+    "6": 0.0,
+    "7": 0.0,
+    "8": 0.0
+  },
+  "gearing": {
+    "current_gear": 4,
+    "suggested_gear": 5,
+    "ratios": [
+      3.5,
+      2.5,
+      1.7999999523162842,
+      1.399999976158142,
+      1.100000023841858,
+      0.8999999761581421,
+      0.0,
+      0.0
+    ],
+    "transmission_top_speed": 320.0
+  },
+  "engine_temps": {
+    "water_temp_c": 90.0,
+    "oil_temp_c": 95.0,
+    "oil_pressure_bar": 5.5
+  }
+}
