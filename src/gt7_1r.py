@@ -767,7 +767,7 @@ printAt('Track:', 18, 30)
 prevlap = -1
 pktid = 0
 pknt = 0
-dt_start = dt.now()
+lap_start_track_time_ms = 0  # GT7's time_on_track_ms at lap start
 
 # Position tracking for display
 current_position = -1
@@ -787,29 +787,37 @@ while True:
             current_position = struct.unpack('h', ddata[0x84:0x86])[0]
             total_positions = struct.unpack('h', ddata[0x86:0x88])[0]
             
-            if curlap > 0:
-                dt_now = dt.now()
-                
+            # Check simulator flags (0x8E): bit 0 = car_on_track, bit 1 = paused
+            flags_raw = struct.unpack('H', ddata[0x8E:0x90])[0]
+            car_on_track = flags_raw & 1
+            paused = flags_raw & (1 << 1)
+
+            if curlap > 0 and car_on_track and not paused:
+                # Use GT7's own clock (time_on_track_ms at 0x80)
+                time_on_track_ms = struct.unpack('i', ddata[0x80:0x84])[0]
+
                 if prevlap == -1:
-                    dt_start = dt_now
-                
+                    lap_start_track_time_ms = time_on_track_ms
+
                 if curlap != prevlap and prevlap != -1:
                     save_lap_data()
-                    dt_start = dt_now
-                    
+                    lap_start_track_time_ms = time_on_track_ms
+
                 prevlap = curlap
                 current_lap_number = curlap
-                curLapTime = dt_now - dt_start
-                
-                telemetry_data = extract_telemetry_data(ddata, curLapTime.total_seconds())
-                current_lap_data.append(telemetry_data)
+                curLapTime_seconds = (time_on_track_ms - lap_start_track_time_ms) / 1000.0
+
+                # Skip lap 1 (out-lap) — only record from lap 2 onward
+                if curlap >= 2:
+                    telemetry_data = extract_telemetry_data(ddata, curLapTime_seconds)
+                    current_lap_data.append(telemetry_data)
                 
                 # Update display
                 printAt(f'{current_lap_number:3d}', 5, 15)
                 printAt(f'{len(current_lap_data):5d}', 6, 15)
                 if current_lap_number > 1:
                     printAt(f'{current_lap_number-1:3d}', 7, 15)
-                printAt(f'{secondsToLaptime(curLapTime.total_seconds()):>9}', 5, 30)
+                printAt(f'{secondsToLaptime(curLapTime_seconds):>9}', 5, 30)
                 
                 if len(current_lap_data) > 0:
                     latest = current_lap_data[-1]
@@ -865,7 +873,7 @@ while True:
                     printAt('ON ' if asm_active else 'OFF', 17, 47)
                     printAt('YES' if on_track else 'NO ', 18, 37)
             else:
-                curLapTime = 0
+                curLapTime_seconds = 0
 
         if pknt > 100:
             send_hb(s)
