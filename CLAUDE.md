@@ -89,8 +89,7 @@ ClaudeTunes/
 ├── docs/                       # Documentation and roadmaps
 ├── dev/                        # Development artifacts
 ├── legacy/                     # Pre-restructure files
-├── CLAUDE.md                   # AI assistant development guide (this file)
-└── GEMINI.md                   # Gemini assistant guide
+└── CLAUDE.md                   # AI assistant development guide (this file)
 ```
 
 ### File Purposes
@@ -876,7 +875,6 @@ Max: +3 levels, Recovery: 0.15 Hz per level
 
 ```
 CLAUDE.md (this)    → Developer-facing: How to develop ClaudeTunes
-GEMINI.md           → Gemini assistant guide
 docs/               → Roadmaps, strategies, and technical documentation
 YAML Protocol       → Reference: Single source of truth for all calculations
 ```
