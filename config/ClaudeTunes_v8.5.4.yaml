@@ -130,33 +130,59 @@ phase_B:
     Racing_Soft: {hz: 3.40, grip: 1.25, range: "2.8-5.5"}
 
   drivetrain_bias:
-    # RESOLUTION #2: Explicit AWD categories based on engine position
-    FF: {bias: "+0.4F", range: "0.3–0.5"}
-    FR: {bias: "+0.3F", range: "0.2–0.4"}
-    MR: {bias: "+0.1R", range: "0.0–0.3"}
-    RR: {bias: "+0.8R", range: "0.6–0.9"}
-    RR_AWD: {bias: "+0.6R", range: "0.5–0.8"}
+    # v8.5.4 CORRECTION: Equal frequency is the neutral baseline.
+    # Frequency already normalizes spring rate by mass — a 40:60 car at equal
+    # frequencies has rear springs 50% stiffer. Bias adjustments are small
+    # offsets for transient response and driven-wheel traction, NOT weight
+    # compensation (weight is already "baked in").
+    #
+    # Racing principle: Higher frequency on the NON-driven axle improves
+    # transient response while keeping driven wheels compliant.
+    # Sources: OptimumG, Suspension Secrets, Milliken & Milliken
+    #
+    # See: docs/Suspension frequency split- the heavier axle doesn't always win.md
+
+    FF: {bias: "+0.2R", range: "0.1–0.3", note: "Rear bias protects front driven-wheel traction"}
+    FR: {bias: "+0.2F", range: "0.1–0.3", note: "Front bias for transient response + rear traction"}
+    MR: {bias: "+0.2F", range: "0.1–0.3", note: "Front bias for transient response + rear traction"}
+    RR: {bias: "+0.2F", range: "0.1–0.3", note: "Front bias — old +0.8R double-counted weight"}
+    RR_AWD: {bias: "+0.1F", range: "0.0–0.2", note: "Mild front bias, AWD reduces traction concern"}
 
     # AWD subcategories (choose based on engine position)
-    AWD_FRONT: {bias: "+0.3F", range: "0.2–0.4", note: "Front-engine AWD (Audi Quattro, Subaru WRX)"}
-    AWD_REAR: {bias: "+0.5R", range: "0.4–0.6", note: "Rear-engine AWD (Porsche 911 Turbo)"}
-    AWD_BALANCED: {bias: "+0.2F +0.2R", range: "0.1–0.3", note: "Balanced AWD (Nissan GT-R, Mitsubishi Evo)"}
-    AWD_DEFAULT: {bias: "+0.2F +0.2R", range: "0.1–0.3", note: "Use when engine position is uncertain"}
+    AWD_FRONT: {bias: "+0.1R", range: "0.0–0.2", note: "Front-engine AWD — mild rear bias for front traction"}
+    AWD_REAR: {bias: "+0.1F", range: "0.0–0.2", note: "Rear-engine AWD — mild front bias"}
+    AWD_BALANCED: {bias: "0.0", range: "0.0–0.1", note: "Near-equal (Nissan GT-R, Mitsubishi Evo)"}
+    AWD_DEFAULT: {bias: "0.0", range: "0.0–0.1", note: "Equal frequency when engine position unknown"}
 
-  # MERGED FROM v8.5.3RR: RR Platform Notes
+  # MERGED FROM v8.5.3RR: RR Platform Notes (CORRECTED v8.5.4)
   rr_platform_notes:
-    frequency_validation: "✓ +0.6 to +0.9 Hz rear bias validated by OptimumG flat ride theory"
-    professional_reference: "996 GT3 Cup: 240N/mm front, 260N/mm rear (8.3% stiffer rear)"
-    philosophy: "Treat RR not as problem to overcome, but unique platform requiring inverted rules"
+    frequency_correction: |
+      CORRECTED in v8.5.4: Previous +0.6-0.9 Hz rear bias was based on Olley flat ride
+      theory, which optimizes for comfort (low damping ratios 0.2-0.3). Race cars run
+      damping ratios 0.5-0.7+, which suppresses pitch oscillation and eliminates the
+      need for flat ride frequency split. Equal or front-biased frequency is the
+      professional racing standard for RWD of any engine position.
+    professional_reference: |
+      996 GT3 Cup: 240N/mm front, 260N/mm rear (8.3% stiffer rear springs, but with
+      38:62 weight distribution this yields near-EQUAL frequencies, not rear-biased).
+      Track 991 GT3 aftermarket: 100/160 N/mm → rear frequency only 1-5% higher.
+      GT-1 race car: 324/104 lb/in wheel rates → front frequency ~48% HIGHER than rear.
+    philosophy: |
+      RR is a unique platform, but the frequency approach aligns with all RWD:
+      equal or slightly front-biased frequency for transient response and rear traction.
+      The RR-specific magic happens in ARBs (inverted strategy) and damping (rear rebound
+      priority), NOT in frequency split.
     counter_intuitive_strategies:
-      arb: "Stiffer rear/softer front (opposite of FR/MR) - generates rotation from understeer-prone platform"
-      springs: "Often stiffer front/softer rear combined with ARB strategy for roll stiffness distribution"
+      arb: "Stiffer rear/softer front — PRIMARY balance tool, generates rotation from understeer-prone platform"
+      springs: "Equal or slightly front-biased frequency — weight distribution already baked into spring rates"
       differential: "Braking lock > Accel lock (stabilizes pendulum effect during deceleration)"
-      damping: "Rear rebound is PRIMARY control for braking stability - controls rear lift rate"
+      damping: "Rear rebound is PRIMARY control for braking stability — controls rear lift rate"
     key_insight: |
-      RR platforms naturally understeer in mid/high-speed corners despite 60%+ rear weight.
-      This is due to yaw moment physics, NOT grip. Professional teams exploit this by inverting
-      conventional ARB logic: stiffer rear ARB forces rotation while softer front maintains compliance.
+      Equal frequency on a 40:60 RR car already produces rear springs 50% stiffer than
+      fronts. Adding rear frequency bias on top double-counts the weight effect and shifts
+      RCD toward oversteer. Balance tuning belongs in ARBs (OptimumG "Magic Number"),
+      not frequency split. RR platforms naturally understeer in mid/high-speed corners
+      despite 60%+ rear weight — this is due to yaw moment physics, NOT grip.
 
   power_platform_control:
     # RESOLUTION #3: Full power-to-weight ratio formula documented
@@ -239,7 +265,8 @@ phase_B:
     - optimal_rear_frequency
     - stability_index:
         formula: "(F_rear - F_front) / F_front"
-        safe: "-0.40 to -0.90 (front-biased)"
+        safe: "-0.05 to -0.90 (front-biased)"
+        neutral_zone: "-0.05 to -0.15 (near-equal frequency, typical with v8.5.4 bias values)"
         danger: ">0.00 (oversteer) or <-1.00 (extreme understeer)"
 
 phase_C:
@@ -342,26 +369,50 @@ tuning_subsystems:
 
   arb:
     baseline: "TargetFreq × 2.5 → round to integer"
+
+    # v8.5.4: ARB is now the PRIMARY roll couple distribution (RCD) tuning tool.
+    # Springs set ride frequency and transient response; ARBs fine-tune balance
+    # independently. This separation means frequency split stays small (0.1-0.3 Hz)
+    # while ARBs handle the "Magic Number" targeting.
+    role: "PRIMARY balance mechanism — adjust RCD without distorting ride characteristics"
+
+    roll_couple_targeting:
+      method: "OptimumG Magic Number"
+      rule: "Target front RCD% ≈ front weight% + 3-5%"
+      examples:
+        "50:50 car": "Target ~53-55% front RCD"
+        "40:60 car": "Target ~43-45% front RCD"
+        "38:62 car (911)": "Target ~41-43% front RCD"
+      note: |
+        Front-biased RCD produces mild understeer (safety) and protects rear traction
+        (performance). For RWD, this is achieved by making the front carry slightly more
+        roll stiffness than its weight share.
+
     adjustments:
-      drivetrain: {FF: "+1F", FR: "+1F", MR: "-1R", RR: "+1R", AWD: "+0.5F"}
+      drivetrain: {FF: "-1F +1R", FR: "+1F", MR: "+1F", RR: "+2R -1F", AWD: "+0.5F"}
       power: {">600HP": "+1 both"}
       cg: {high: "+1 both", low: "-0.5 both"}
       track: {high_speed: "+1 both", technical: "-1R"}
     compensation: "ARB = Normal + (FreqDeficit × 2.5), Max +3 levels"
 
-    # MERGED FROM v8.5.3RR: RR-Specific ARB Philosophy
+    # MERGED FROM v8.5.3RR: RR-Specific ARB Philosophy (ELEVATED in v8.5.4)
     rr_philosophy:
-      note: "INVERTED from conventional - stiffer rear ARB generates rotation from understeer-prone platform"
+      note: "INVERTED from conventional — stiffer rear ARB generates rotation from understeer-prone platform"
       front: "Bias toward lower stiffness (compliance/grip)"
       rear: "Bias toward higher stiffness (rotation)"
-      rr_override: "+2R/-1F (use instead of standard +1R for pure RR platforms)"
+      rr_override: "+2R/-1F (use instead of standard adjustments for pure RR platforms)"
       target_roll_distribution: "~45% front roll stiffness (vs 40% static front weight)"
       professional_methodology: |
         OptimumG "Magic Number": Roll stiffness distribution should be ~5% higher than front weight %.
         For 40/60 RR: Target 45% front roll stiffness.
         Front ARB: 50-80% of total front anti-roll stiffness
         Rear ARB: 10-25% of total rear anti-roll stiffness
-      key_insight: "Despite 60%+ rear weight, RR cars naturally understeer in mid/high-speed corners due to yaw moment physics"
+      key_insight: |
+        With v8.5.4 frequency bias correction, ARBs become the PRIMARY tool for all
+        drivetrain balance tuning. Springs/frequency set ride quality and transient
+        response; ARBs independently control RCD. This is especially critical for RR
+        platforms where the inverted ARB strategy (stiffer rear) generates the rotation
+        that was previously (incorrectly) attempted through rear frequency bias.
 
   alignment:
     camber:
@@ -414,7 +465,7 @@ tuning_subsystems:
 
 safety_constraints:
   rake_rule: "Front ≤ Rear (positive rake)"
-  stability_range: "-0.40 to -0.90 safe window"
+  stability_range: "-0.05 to -0.90 safe window"
   danger_flags:
     - "stability > 0.00"
     - "stability < -1.00"
@@ -607,7 +658,10 @@ reference_tables:
 
 version_context:
   v8_5_4_changes:
-    summary: "Unified edition merging v8.5.3c (Phase 0 resolutions) with v8.5.3RR (RR enhancements + bottoming detection)"
+    summary: |
+      Unified edition merging v8.5.3c (Phase 0 resolutions) with v8.5.3RR (RR enhancements
+      + bottoming detection), PLUS major drivetrain frequency bias correction based on
+      professional racing literature review.
     base: "v8.5.3c-phase0-resolved"
     merged_from: "v8.5.3RR"
 
@@ -624,6 +678,25 @@ version_context:
       3: "RR-specific ARB philosophy - inverted strategy for understeer-prone platform"
       4: "RR braking instability damping rule - rear rebound critical adjustment"
       5: "Enhanced RR_PURE differential baselines - 'pendulum lock' strategy (brake: 45-55)"
+
+    frequency_bias_correction:
+      summary: "Equal frequency is now the neutral baseline; small offsets favor non-driven axle"
+      reference: "docs/Suspension frequency split- the heavier axle doesn't always win.md"
+      changes:
+        1: "RR bias: +0.8R → +0.2F (old value double-counted weight distribution)"
+        2: "MR bias: +0.1R → +0.2F (aligns with RWD racing standard)"
+        3: "FF bias: +0.4F → +0.2R (protects front driven-wheel traction)"
+        4: "FR bias: +0.3F → +0.2F (reduced magnitude, direction preserved)"
+        5: "AWD biases reduced to ±0.1 or equal (AWD reduces traction asymmetry)"
+        6: "ARB elevated to PRIMARY balance mechanism (OptimumG Magic Number targeting)"
+        7: "RR platform notes corrected: flat ride theory identified as comfort-only solution"
+        8: "Stability index safe band widened from -0.40 to -0.05 (accommodates smaller splits)"
+      rationale: |
+        Professional consensus (OptimumG, Suspension Secrets, Milliken & Milliken):
+        f = (1/2π)√(k/m) already normalizes for weight — a 40:60 car at equal frequencies
+        has 50% stiffer rear springs. The old +0.8R for RR created 40% higher rear frequency
+        and ~34F/66R RCD (oversteer tendency). Race cars with high damping ratios (0.5-0.7)
+        don't need Olley flat ride. Balance tuning belongs in ARBs, not frequency split.
 
     conflict_resolution: "v8.5.3c values preserved where conflicts existed (e.g., camber adjustments)"
 
