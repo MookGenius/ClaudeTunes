@@ -161,12 +161,12 @@ class DomainJSONWriter:
 
 class BufferedDomainWriter:
     """
-    Buffered writer that accumulates data and writes every N updates
+    Buffered writer that accumulates packets and writes every N packets
 
-    Use this for real-time telemetry:
-    - Buffer 10 packets
-    - Write all 6 domain JSONs
-    - Reset buffer
+    Counts whole packets (not individual domain updates) so that
+    buffer_size=10 means 10 packets at 60Hz = write at ~6Hz.
+    Each domain's extractor maintains its own StatBuffer history —
+    we just write the latest extractor output on flush.
     """
 
     def __init__(self, session_folder: str, buffer_size: int = 10):
@@ -175,64 +175,74 @@ class BufferedDomainWriter:
 
         Args:
             session_folder: Path to session directory
-            buffer_size: Number of updates to buffer before writing (default: 10)
+            buffer_size: Number of packets to buffer before writing (default: 10)
+                         At 60Hz receive, buffer_size=10 gives ~6Hz disk writes
         """
         self.writer = DomainJSONWriter(session_folder)
         self.buffer_size = buffer_size
-        self.update_count = 0
+        self.packet_count = 0
 
-        # Domain buffers (accumulate data from extractors)
-        self.domain_buffers = {
-            'metadata': None,      # Last metadata (not buffered)
-            'suspension': None,    # Last suspension data
-            'tires': None,         # Last tire data
-            'aero': None,          # Last aero data
-            'drivetrain': None,    # Last drivetrain data
-            'balance': None        # Last balance data
+        # Latest domain data from extractors (written on flush)
+        self.domain_data = {
+            'metadata': None,
+            'suspension': None,
+            'tires': None,
+            'aero': None,
+            'drivetrain': None,
+            'balance': None
         }
 
-    def update_domain(self, domain_name: str, data: Dict[str, Any]) -> bool:
+    def update_packet(self, metadata, suspension, tires, aero, drivetrain, balance) -> None:
         """
-        Update a domain buffer with new data
+        Store all 6 domain outputs from a single packet
+
+        Called once per packet (not once per domain). This ensures the
+        packet counter increments correctly — one tick per UDP packet.
 
         Args:
-            domain_name: Domain name (metadata/suspension/tires/aero/drivetrain/balance)
-            data: Extracted domain data
-
-        Returns:
-            True if buffer is full and needs flushing, False otherwise
+            metadata: Output from MetadataExtractor.extract()
+            suspension: Output from SuspensionExtractor.extract()
+            tires: Output from TireExtractor.extract()
+            aero: Output from AeroExtractor.extract()
+            drivetrain: Output from DrivetrainExtractor.extract()
+            balance: Output from BalanceExtractor.extract()
         """
-        # Store latest data
-        self.domain_buffers[domain_name] = data
+        self.domain_data['metadata'] = metadata
+        self.domain_data['suspension'] = suspension
+        self.domain_data['tires'] = tires
+        self.domain_data['aero'] = aero
+        self.domain_data['drivetrain'] = drivetrain
+        self.domain_data['balance'] = balance
+        self.packet_count += 1
 
-        # Increment counter
-        self.update_count += 1
-
-        # Check if buffer is full
-        return self.update_count >= self.buffer_size
+    def should_flush(self) -> bool:
+        """Check if enough packets have accumulated to write to disk"""
+        return self.packet_count >= self.buffer_size
 
     def flush(self) -> None:
         """
-        Write all buffered domain data to JSON files and reset buffers
+        Write all domain data to JSON files and reset packet counter
+
+        Each extractor's StatBuffer retains its rolling history across
+        flushes — we only reset the packet counter here, not the data.
         """
-        if all(v is not None for v in self.domain_buffers.values()):
-            # All domains have data, write them
+        if all(v is not None for v in self.domain_data.values()):
             domain_files = {
-                'metadata.json': self.domain_buffers['metadata'],
-                'suspension.json': self.domain_buffers['suspension'],
-                'tires.json': self.domain_buffers['tires'],
-                'aero.json': self.domain_buffers['aero'],
-                'drivetrain.json': self.domain_buffers['drivetrain'],
-                'balance.json': self.domain_buffers['balance']
+                'metadata.json': self.domain_data['metadata'],
+                'suspension.json': self.domain_data['suspension'],
+                'tires.json': self.domain_data['tires'],
+                'aero.json': self.domain_data['aero'],
+                'drivetrain.json': self.domain_data['drivetrain'],
+                'balance.json': self.domain_data['balance']
             }
 
             self.writer.write_all_domains(domain_files)
 
-            # Reset counter (keep buffers for stats continuity)
-            self.update_count = 0
+        # Reset packet counter (extractors keep their StatBuffer history)
+        self.packet_count = 0
 
     def force_write(self) -> None:
         """
-        Force write current buffer state (e.g., on session end)
+        Force write current state (e.g., on session end)
         """
         self.flush()

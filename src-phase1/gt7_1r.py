@@ -811,12 +811,18 @@ while True:
             current_position = struct.unpack('h', ddata[0x84:0x86])[0]
             total_positions = struct.unpack('h', ddata[0x86:0x88])[0]
             
-            if curlap > 0:
+            # Check simulator flags: bit 0 = car_on_track, bit 1 = paused
+            # Ported from src/gt7_1r.py - prevents stale data during menus/pause
+            flags_raw = struct.unpack('H', ddata[0x8E:0x90])[0]
+            car_on_track = flags_raw & 1
+            paused = flags_raw & (1 << 1)
+
+            if curlap > 0 and car_on_track and not paused:
                 dt_now = dt.now()
-                
+
                 if prevlap == -1:
                     dt_start = dt_now
-                
+
                 if curlap != prevlap and prevlap != -1:
                     # Phase 1: No save_lap_data() - JSONs are continuously updated
                     printAt(f'Lap {prevlap} complete  ', 19, 1)
@@ -835,19 +841,14 @@ while True:
                 drivetrain = drivetrain_extractor.extract(ddata)
                 balance = balance_extractor.extract(ddata)
 
-                # Update buffered writer
-                domain_writer.update_domain('metadata', metadata)
-                domain_writer.update_domain('suspension', suspension)
-                domain_writer.update_domain('tires', tires)
-                domain_writer.update_domain('aero', aero)
-                domain_writer.update_domain('drivetrain', drivetrain)
-                should_flush = domain_writer.update_domain('balance', balance)
+                # Buffer all 6 domains, then check if it's time to write
+                domain_writer.update_packet(metadata, suspension, tires, aero, drivetrain, balance)
 
                 # Increment packet counter
                 packet_count += 1
 
-                # Flush to disk every 10 packets
-                if should_flush:
+                # Flush to disk every 10 packets (6Hz persistence)
+                if domain_writer.should_flush():
                     domain_writer.flush()
                     printAt(f'Domain JSONs updated ({packet_count} packets)', 19, 1)
 

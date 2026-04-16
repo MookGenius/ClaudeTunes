@@ -439,11 +439,11 @@ def extract_telemetry_data(ddata, lap_time_seconds):
     # Time on track (0x80)
     time_on_track_ms = struct.unpack('i', ddata[0x80:0x84])[0]
     
-    # Race start position (0x84)
-    pre_race_start_position = struct.unpack('h', ddata[0x84:0x86])[0]
-    
-    # Pre race num cars (0x86)
-    pre_race_num_cars = struct.unpack('h', ddata[0x86:0x88])[0]
+    # Current position / pre-race start position (0x84)
+    current_position = struct.unpack('h', ddata[0x84:0x86])[0]
+
+    # Total positions / pre-race num cars (0x86)
+    total_positions = struct.unpack('h', ddata[0x86:0x88])[0]
     
     # Min alert RPM (0x88)
     rev_warning = struct.unpack('H', ddata[0x88:0x8A])[0]
@@ -577,11 +577,9 @@ def extract_telemetry_data(ddata, lap_time_seconds):
         # Lap data
         total_laps, best_lap_time_ms, last_lap_time_ms, time_on_track_ms,
         
-        # Race position
+        # Race position / pre-race data (same offsets 0x84-0x87)
         current_position, total_positions,
-        
-        # Pre-race data
-        pre_race_start_position, pre_race_num_cars,
+        current_position, total_positions,
         
         # Rev limiter
         rev_warning, rev_limiter,
@@ -769,9 +767,6 @@ pktid = 0
 pknt = 0
 lap_start_track_time_ms = 0  # GT7's time_on_track_ms at lap start
 
-# Position tracking for display
-current_position = -1
-total_positions = -1
 
 while True:
     try:
@@ -782,10 +777,6 @@ while True:
         if len(ddata) > 0 and struct.unpack('i', ddata[0x70:0x74])[0] > pktid:
             pktid = struct.unpack('i', ddata[0x70:0x74])[0]
             curlap = struct.unpack('h', ddata[0x74:0x76])[0]
-            
-            # Read position data
-            current_position = struct.unpack('h', ddata[0x84:0x86])[0]
-            total_positions = struct.unpack('h', ddata[0x86:0x88])[0]
             
             # Check simulator flags (0x8E): bit 0 = car_on_track, bit 1 = paused
             flags_raw = struct.unpack('H', ddata[0x8E:0x90])[0]
@@ -820,58 +811,39 @@ while True:
                 printAt(f'{secondsToLaptime(curLapTime_seconds):>9}', 5, 30)
                 
                 if len(current_lap_data) > 0:
-                    latest = current_lap_data[-1]
-                    
-                    # Vehicle data - using correct indices
-                    speed_kph = latest[20]  # speed_kph index
-                    printAt(f'{speed_kph:6.1f} kph', 10, 7)
-                    
-                    rpm = latest[16]  # rpm index
-                    printAt(f'{rpm:7.0f}', 11, 6)
-                    
-                    gear = int(latest[54])  # current_gear index
+                    # Use dict lookup so display always matches csv_headers
+                    latest = dict(zip(csv_headers, current_lap_data[-1]))
+
+                    # Vehicle data
+                    printAt(f'{latest["speed_kph"]:6.1f} kph', 10, 7)
+                    printAt(f'{latest["rpm"]:7.0f}', 11, 6)
+
+                    gear = int(latest['current_gear'])
                     if gear == 0:
                         printAt(' R', 12, 7)
                     elif gear == 15:
                         printAt(' N', 12, 7)
                     else:
                         printAt(f'{gear:2d}', 12, 7)
-                    
-                    car_code = int(latest[3])  # car_code
-                    car_name = str(latest[4])  # car_name
-                    # Display shortened car name (first 25 chars to fit screen)
+
+                    car_name = str(latest['car_name'])
                     car_display = car_name[:25] if len(car_name) > 25 else car_name
                     printAt(f'{car_display:<25}', 13, 6)
-                    printAt(f'{car_code:5d}', 14, 7)
-                    
-                    # Gear ratios - using correct indices (at end of array before lap time)
-                    gear_ratio_1 = latest[-9]  # gear_ratio_1
-                    gear_ratio_2 = latest[-8]  # gear_ratio_2
-                    gear_ratio_3 = latest[-7]  # gear_ratio_3
-                    gear_ratio_4 = latest[-6]  # gear_ratio_4
-                    gear_ratio_5 = latest[-5]  # gear_ratio_5
-                    gear_ratio_6 = latest[-4]  # gear_ratio_6
-                    
-                    printAt(f'{gear_ratio_1:5.3f}' if gear_ratio_1 > 0 else '  -  ', 10, 45)
-                    printAt(f'{gear_ratio_2:5.3f}' if gear_ratio_2 > 0 else '  -  ', 11, 45)
-                    printAt(f'{gear_ratio_3:5.3f}' if gear_ratio_3 > 0 else '  -  ', 12, 45)
-                    printAt(f'{gear_ratio_4:5.3f}' if gear_ratio_4 > 0 else '  -  ', 13, 45)
-                    printAt(f'{gear_ratio_5:5.3f}' if gear_ratio_5 > 0 else '  -  ', 14, 45)
-                    printAt(f'{gear_ratio_6:5.3f}' if gear_ratio_6 > 0 else '  -  ', 15, 45)
-                    
-                    # Road banking (road_plane data)
-                    road_plane_y = latest[57]  # road_plane_y index
-                    banking_angle = road_plane_y * 57.2958  # Convert to degrees
+                    printAt(f'{int(latest["car_code"]):5d}', 14, 7)
+
+                    # Gear ratios
+                    for i, row_num in enumerate(range(10, 16), start=1):
+                        ratio = latest[f'gear_ratio_{i}']
+                        printAt(f'{ratio:5.3f}' if ratio > 0 else '  -  ', row_num, 45)
+
+                    # Road banking
+                    banking_angle = latest['road_plane_y'] * 57.2958
                     printAt(f'{banking_angle:+6.2f}°', 17, 10)
-                    
-                    # Flags - using correct indices
-                    tcs_active = int(latest[53])  # flag_tcs_active
-                    asm_active = int(latest[52])  # flag_asm_active
-                    on_track = int(latest[42])    # flag_car_on_track
-                    
-                    printAt('ON ' if tcs_active else 'OFF', 17, 35)
-                    printAt('ON ' if asm_active else 'OFF', 17, 47)
-                    printAt('YES' if on_track else 'NO ', 18, 37)
+
+                    # Flags
+                    printAt('ON ' if int(latest['flag_tcs_active']) else 'OFF', 17, 35)
+                    printAt('ON ' if int(latest['flag_asm_active']) else 'OFF', 17, 47)
+                    printAt('YES' if int(latest['flag_car_on_track']) else 'NO ', 18, 37)
             else:
                 curLapTime_seconds = 0
 
